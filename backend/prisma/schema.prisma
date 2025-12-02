@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ========== USUARIO ADMIN ==========
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("admin")
+  token     String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([token])
+}
+
+// ========== PRODUCTOS (Componentes individuales) ==========
+model Product {
+  id        String   @id @default(uuid())
+  name      String
+  price     Decimal  @db.Decimal(10, 2)
+  priceMin  Decimal? @db.Decimal(10, 2)  // Rango mínimo
+  priceMax  Decimal? @db.Decimal(10, 2)  // Rango máximo
+  category  String
+  description String?  @db.Text
+  imageUrl  String?   @db.Text           // Base64 o URL
+  specs     Json?     // { store, storeName, storeLink }
+  available Boolean   @default(true)
+  
+  // Relación con assemblies
+  assemblies AssemblyComponent[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+  @@index([available])
+}
+
+// ========== ASSEMBLIES (PCs Ensambladas) ==========
+model Assembly {
+  id          String   @id @default(uuid())
+  name        String   // Ej: "Gaming RTX 4070"
+  description String?  @db.Text
+  type        String   // 'gaming', 'work', 'streaming', 'budget', 'high-end'
+  totalPrice  Decimal  @db.Decimal(10, 2)
+  featured    Boolean  @default(false)
+  
+  // Relaciones
+  components  AssemblyComponent[]
+  portfolio   Portfolio[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([type])
+  @@index([featured])
+}
+
+// ========== ASSEMBLY_COMPONENT (Muchos a Muchos) ==========
+model AssemblyComponent {
+  id        String   @id @default(uuid())
+  assembly  Assembly @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  assemblyId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String
+  quantity  Int      @default(1)
+  notes     String?  @db.Text
+  
+  createdAt DateTime @default(now())
+
+  @@unique([assemblyId, productId])
+  @@index([assemblyId])
+  @@index([productId])
+}
+
+// ========== PORTFOLIO (Fotos de PCs) ==========
+model Portfolio {
+  id          String   @id @default(uuid())
+  assembly    Assembly @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  assemblyId  String
+  title       String   // "Vista frontal", "Interior RGB", etc
+  imageUrl    String   @db.Text
+  description String?
+  order       Int      @default(0)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([assemblyId])
+}
+
+// ========== SERVICIOS ==========
+model Service {
+  id          String   @id @default(uuid())
+  name        String
+  description String  @db.Text
+  price       Decimal? @db.Decimal(10, 2)
+  duration    String?  // "2-4 horas", "1 día"
+  icon        String?  // Emoji
+  active      Boolean  @default(true)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active])
+}
+
+// ========== TESTIMONIOS ==========
+model Testimonial {
+  id        String   @id @default(uuid())
+  clientName String
+  rating    Int      // 1-5
+  message   String   @db.Text
+  featured  Boolean  @default(false)
+  
+  createdAt DateTime @default(now())
+
+  @@index([featured])
+}
